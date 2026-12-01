@@ -1,0 +1,254 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Gandiva Mobile v1 — existing web API routes",
+    "version": "15",
+    "description": "v1 mobile calls the same web routes as Command Center / OM (not /api/mobile/client/*). Auth: cookie or Bearer via requireApi (#66). See docs/backend/15-mobile-v1-routes.md."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Same origin / Vercel preview"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "ApiError": {
+        "type": "object",
+        "properties": {
+          "error": { "type": "string" },
+          "code": { "type": "string" }
+        },
+        "required": ["error"]
+      }
+    }
+  },
+  "security": [{ "bearerAuth": [] }],
+  "paths": {
+    "/api/profile": {
+      "get": {
+        "summary": "Profile bootstrap (login-flow: no MFA/device). client_features for client_viewer only.",
+        "responses": {
+          "200": {
+            "description": "{ profile: { …, client_features: { disposition_enabled, all_leads_view, can_post_feed, can_update_campaign } | null } }"
+          },
+          "401": { "description": "Unauthorized" },
+          "403": { "description": "Inactive account (same error string as main)" }
+        }
+      }
+    },
+    "/api/mobile/session": {
+      "get": {
+        "summary": "Session probe (login-flow: no MFA/device)",
+        "responses": {
+          "200": { "description": "{ ok, auth_mode, roles, user, is_active }" },
+          "401": { "description": "Unauthorized" },
+          "403": { "description": "Inactive account only" }
+        }
+      }
+    },
+    "/api/command/campaigns": {
+      "get": {
+        "summary": "Client Home / campaigns list (enrich=1)",
+        "parameters": [
+          { "name": "enrich", "in": "query", "schema": { "type": "string", "example": "1" } },
+          { "name": "page", "in": "query", "schema": { "type": "integer" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer" } },
+          { "name": "q", "in": "query", "schema": { "type": "string" } },
+          { "name": "status", "in": "query", "schema": { "type": "string" } },
+          { "name": "date_from", "in": "query", "schema": { "type": "string" } },
+          { "name": "date_to", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ campaigns, total, summary, lead_disposition_counts, total_leads, unclassified_leads, pagination }"
+          }
+        }
+      }
+    },
+    "/api/command/campaigns/{id}": {
+      "get": {
+        "summary": "Campaign detail",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "{ campaign }" }, "404": { "description": "Not found / out of scope" } }
+      },
+      "patch": {
+        "summary": "Update campaign (status etc.) — same gates as web",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "Updated campaign" }, "403": { "description": "Forbidden" } }
+      }
+    },
+    "/api/command/campaigns/{id}/analytics": {
+      "get": {
+        "summary": "Campaign analytics (CampaignDashboard)",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "Analytics payload" } }
+      }
+    },
+    "/api/command/campaigns/{id}/history": {
+      "get": {
+        "summary": "Campaign metrics history",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "example": 180 } }
+        ],
+        "responses": { "200": { "description": "History rows" } }
+      }
+    },
+    "/api/command/campaigns/{id}/feed": {
+      "get": {
+        "summary": "Campaign feed (Ask / posts)",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer" } },
+          { "name": "cursor", "in": "query", "schema": { "type": "string" } },
+          { "name": "search", "in": "query", "schema": { "type": "string" } },
+          { "name": "post_type", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "{ posts, nextCursor, hasMore }" } }
+      },
+      "post": {
+        "summary": "Create feed post (Ask)",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "Created post" }, "403": { "description": "Forbidden" } }
+      }
+    },
+    "/api/command/leads": {
+      "get": {
+        "summary": "Leads list (delivered-only unless all_leads_view)",
+        "parameters": [
+          { "name": "campaign_id", "in": "query", "schema": { "type": "string", "format": "uuid" } },
+          { "name": "page", "in": "query", "schema": { "type": "integer" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer" } },
+          { "name": "q", "in": "query", "schema": { "type": "string" } },
+          { "name": "delivery_status", "in": "query", "schema": { "type": "string" } },
+          { "name": "status", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ leads, total, limit, offset?, page?, nextCursor, hasMore, all_leads_view? }"
+          }
+        }
+      }
+    },
+    "/api/command/leads/{id}": {
+      "get": {
+        "summary": "Lead detail",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "{ lead }" }, "404": { "description": "Not found" } }
+      }
+    },
+    "/api/command/leads/{id}/history": {
+      "get": {
+        "summary": "Lead history (client_viewer allowlisted after #74 S-18)",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "{ history }" } }
+      }
+    },
+    "/api/command/leads/{id}/client-disposition": {
+      "patch": {
+        "summary": "Set client disposition (gated 4castplus client_viewer only)",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "{ client_disposition }" },
+          "400": { "description": "Invalid disposition" },
+          "403": { "description": "Forbidden" }
+        }
+      }
+    },
+    "/api/command/overview": {
+      "get": {
+        "summary": "Optional Command overview / insights",
+        "parameters": [
+          { "name": "campaign_id", "in": "query", "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "{ campaigns, selectedCampaignId, kpis, metrics, funnel, … }" } }
+      }
+    },
+    "/api/tl/dashboard/summary": {
+      "get": {
+        "summary": "OM / TL Home KPIs",
+        "parameters": [
+          { "name": "start_date", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "end_date", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "tz", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "DashboardSummaryResponse" } }
+      }
+    },
+    "/api/tl/campaigns": {
+      "get": {
+        "summary": "OM / TL campaigns list",
+        "parameters": [
+          { "name": "page", "in": "query", "schema": { "type": "integer" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer" } },
+          { "name": "sort", "in": "query", "schema": { "type": "string", "example": "active_first" } },
+          { "name": "q", "in": "query", "schema": { "type": "string" } },
+          { "name": "status", "in": "query", "schema": { "type": "string" } },
+          { "name": "type", "in": "query", "schema": { "type": "string" } },
+          { "name": "skip_filter_options", "in": "query", "schema": { "type": "string", "example": "1" } }
+        ],
+        "responses": { "200": { "description": "{ campaigns, pagination }" } }
+      }
+    },
+    "/api/tl/campaigns/{id}/om-detail": {
+      "get": {
+        "summary": "OM campaign detail drawer",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OmCampaignDetailResponse" } }
+      }
+    },
+    "/api/tl/team-performance": {
+      "get": {
+        "summary": "OM team / campaign performance charts",
+        "parameters": [
+          { "name": "start_date", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "end_date", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "tz", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "TeamPerformanceResponse" } }
+      }
+    },
+    "/api/admin/dashboard": {
+      "get": {
+        "summary": "Admin Home dashboard",
+        "responses": { "200": { "description": "Admin dashboard aggregates" }, "403": { "description": "Admin only" } }
+      }
+    },
+    "/api/devices/register": {
+      "post": {
+        "summary": "Register device; Bearer also returns deviceToken once",
+        "responses": { "200": { "description": "{ …, deviceToken? }" } }
+      }
+    },
+    "/api/auth/signout": {
+      "post": {
+        "summary": "Sign out; clears MFA cookie + mfa_verified_sessions",
+        "responses": { "200": { "description": "Signed out" } }
+      }
+    }
+  }
+}

@@ -1,0 +1,64 @@
+"use client";
+
+import React from "react";
+import { Typography } from "antd";
+import { LeadForm } from "./LeadForm";
+import LeadActivityLog from "./LeadActivityLog";
+import type { Lead } from "@/types/lead.types";
+import type { CampaignQuestion } from "@/lib/campaign-questions";
+
+export const LEAD_DRAWER_WIDTH = 1080;
+export const LEAD_DRAWER_BODY_STYLE = { paddingBottom: 80 } as const;
+export const LEAD_DRAWER_INTRO_STYLE = { marginBottom: 20, fontSize: 13 } as const;
+
+const DEFAULT_INTRO = "Update lead details. All fields are organized in collapsible sections.";
+
+type LeadDrawerContentProps = {
+  form: ReturnType<typeof import("antd").Form.useForm>[0];
+  mode: "create" | "edit";
+  lead?: Lead | null;
+  canEditQaAudit?: boolean;
+  introText?: string;
+  campaignQuestions?: CampaignQuestion[] | null;
+  campaignName?: string | null;
+  campaignClientName?: string | null;
+  showLeadTypeField?: boolean;
+  leadTypeOptions?: { value: string; label: string }[];
+  hidePhoneNumber?: boolean;
+};
+
+export function LeadDrawerContent({
+  form,
+  mode,
+  lead,
+  canEditQaAudit = false,
+  introText = DEFAULT_INTRO,
+  campaignQuestions = null,
+  campaignName = null,
+  campaignClientName = null,
+  showLeadTypeField = false,
+  leadTypeOptions = [],
+  hidePhoneNumber = false,
+}: LeadDrawerContentProps) {
+  return (
+    <>
+      <Typography.Paragraph type="secondary" style={LEAD_DRAWER_INTRO_STYLE}>
+        {introText}
+      </Typography.Paragraph>
+      <LeadForm
+        form={form}
+        mode={mode}
+        lead={lead}
+        canEditQaAudit={canEditQaAudit}
+        campaignQuestions={campaignQuestions}
+        campaignName={campaignName}
+        campaignClientName={campaignClientName}
+        showLeadTypeField={showLeadTypeField}
+        leadTypeOptions={leadTypeOptions}
+        hidePhoneNumber={hidePhoneNumber}
+      />
+      {/* Closed by default; only roles allowed to read it see it (TL, STL, QA, QA TL, MIS, MIS TL, Admin). */}
+      {mode === "edit" && lead?.id ? <LeadActivityLog key={lead.id} leadId={lead.id} /> : null}
+    </>
+  );
+}
